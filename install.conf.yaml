@@ -8,6 +8,8 @@
     ~/.zshrc: oh-my-zsh/zshrc
     ~/.vimrc: vim/vimrc
     ~/.config/nvim: nvim
+    ~/.config/i3/config: i3/config
+    ~/.config/rofi/config.rasi: rofi/config.rasi
 
 - shell:
   - [git submodule update --init --recursive, Installing submodules]

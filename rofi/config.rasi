@@ -1,0 +1,79 @@
+configuration {
+    modi: "drun,run";
+    show-icons: true;
+    icon-theme: "Papirus";
+    display-drun: "APPS";
+    drun-display-format: "{name}";
+    font: "Noto Sans CJK SC 11";
+}
+
+@theme "/dev/null"
+
+* {
+    bg:          #282828;
+    bg-alt:      #32302f;
+    fg:          #ebdbb2;
+    fg-dim:      #a89984;
+    accent:      #fe8019;
+    border-col:  #504945;
+
+    background-color: transparent;
+    text-color:       @fg;
+    margin:           0;
+    padding:          0;
+    spacing:          0;
+}
+
+window {
+width:            520px;
+background-color: @bg;
+border:           2px;
+border-color:     @accent;
+border-radius:    0px;
+padding:          18px;
+}
+
+inputbar {
+    background-color: @bg-alt;
+    border-radius:    6px;
+    padding:          10px 14px;
+    margin:           0 0 12px 0;
+    children:         [ prompt, entry ];
+}
+
+prompt {
+    text-color: @accent;
+    margin:     0 10px 0 0;
+}
+
+entry {
+    placeholder:       "搜索应用...";
+    placeholder-color: @fg-dim;
+}
+
+listview {
+    lines:     8;
+    columns:   1;
+    fixed-height: false;
+    scrollbar: false;
+}
+
+element {
+    padding:       8px 12px;
+    border-radius: 6px;
+}
+
+element selected.normal {
+    background-color: @accent;
+    text-color:       @bg;
+}
+
+element-icon {
+    size:   22px;
+    margin: 0 10px 0 0;
+}
+
+element-text {
+    vertical-align: 0.5;
+    text-color:     inherit;
+}

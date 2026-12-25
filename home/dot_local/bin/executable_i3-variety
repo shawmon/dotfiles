@@ -1,0 +1,174 @@
+#!/usr/bin/python3
+"""Seed a missing Variety profile. Existing profiles belong to the GUI."""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from configobj import ConfigObj
+
+os.umask(0o077)
+home = Path.home()
+profile = home / '.config/variety'
+current = profile / 'current'
+config = profile / 'variety.conf'
+seed = home / '.local/share/i3-variety.json'
+mode = Path(sys.argv[0]).name
+
+# Only these repository images and fixed public descriptions are portable.
+images = ('1_154884390000161.jpeg', '1_15488489006416.jpeg', '4_15488489006322.jpeg',
+          '7_15488489006424.jpeg', '7_15488489006446.jpeg')
+builtin = dict(fetched='The Fetched folder', favorites='The Favorites folder',
+               apod="NASA's Astronomy Picture of the Day", bing='Bing Photo of the Day',
+               earthview='Google Earth View Wallpapers', unsplash='High-resolution photos from Unsplash.com')
+search = (r'https://wallhaven\.cc/search\?categories=[01]{3}&purity=[01]{3}'
+          r'(?:&atleast=[1-9][0-9]{2,3}x[1-9][0-9]{2,3})?'
+          r'&sorting=(?:toplist|date_added|relevance|views|favorites|random)'
+          r'(?:&topRange=(?:1d|3d|1w|1M|3M|6M|1y))?&order=(?:asc|desc)')
+filters = ('Keep original', 'Grayscale', 'Heavy blur', 'Soft blur', 'Oil painting', 'Pointilism', 'Pixellate')
+flags = ('slideshow_sources_enabled slideshow_favorites_enabled slideshow_downloads_enabled '
+         'change_on_start internet_enabled use_landscape_enabled safe_mode quota_enabled '
+         'desired_color_enabled min_size_enabled lightness_enabled min_rating_enabled').split()
+rules = dict.fromkeys(flags, 'True|False')
+rules.update(slideshow_mode='Fullscreen|Desktop|Maximized|Window',
+             slideshow_sort_order='Random|(?:Name|Date), (?:asc|desc)',
+             slideshow_seconds=r'[0-9]{1,5}(?:\.[0-9]{1,6})?',
+             slideshow_fade=r'0(?:\.[0-9]{1,6})?|1(?:\.0)?',
+             slideshow_zoom=r'0(?:\.[0-9]{1,6})?|1(?:\.0)?',
+             slideshow_pan=r'0(?:\.[0-9]{1,6})?',
+             change_interval='[1-9][0-9]{0,6}', quota_size='[1-9][0-9]{0,6}',
+             download_preference_ratio=r'(?:0(?:\.[0-9]{1,6})?|1(?:\.0)?)',
+             desired_color=r'[0-9]{1,3} [0-9]{1,3} [0-9]{1,3}', min_size='[0-9]{1,3}',
+             lightness_mode='[01]', min_rating='[0-5]')
+
+
+def portable(value):
+    if not isinstance(value, str) or value.count('|') != 2:
+        return None
+    enabled, kind, location = value.split('|')
+    if enabled not in ('True', 'False'):
+        return None
+    if kind == 'image':
+        for name in images:
+            if any(location in (str(home / folder / name), f'~/{folder}/{name}')
+                   for folder in ('Pictures', 'Pictures/Wallpapers')):
+                return enabled + '|image|~/Pictures/' + name
+    elif builtin.get(kind) == location or (kind == 'wallhaven' and re.fullmatch(search, location)):
+        return value
+    return None
+
+
+def snapshot(conf):
+    result = {}
+    for key, pattern in rules.items():
+        if not re.fullmatch(pattern, conf[key]):
+            raise ValueError(key)
+        result[key] = conf[key]
+    result['filters'] = {}
+    for value in conf.get('filters', {}).values():
+        enabled, name, _ = value.split('|', 2)
+        if name in filters and enabled in ('True', 'False'):
+            result['filters'][name] = enabled
+    result['sources'] = [item for v in conf['sources'].values() if (item := portable(v))]
+    if not result['sources']:
+        sys.exit('No portable sources')
+    return result
+
+
+def restore():
+    data = json.loads(seed.read_text())
+    sources = data.pop('sources')
+    effects = data.pop('filters')
+    if set(data) != set(rules) or not sources or any(not portable(v) for v in sources):
+        sys.exit('Invalid Variety preferences')
+    for key, pattern in rules.items():
+        if not re.fullmatch(pattern, data[key]):
+            sys.exit('Invalid Variety option')
+    conf = ConfigObj(str(config), interpolation=False, encoding='utf8')
+    existing = config.exists()
+    if not existing:
+        conf.update(dict(change_enabled=True, icon='None', smart_enabled=False,
+                         sync_enabled=False, stats_enabled=False, clipboard_enabled=False,
+                         quotes_enabled=False, clock_enabled=False, change_lock_screen=False,
+                         wallpaper_auto_rotate=False, copyto_enabled=False, filters={},
+                         get_wallpaper_script='~/.config/variety/get_wallpaper',
+                         set_wallpaper_script='~/.config/variety/set_wallpaper'))
+    # Variety supplies commands from its installed filters.txt on read.
+    section = conf.setdefault('filters', {})
+    for name, enabled in effects.items():
+        if name not in filters or enabled not in ('True', 'False'):
+            sys.exit('Invalid Variety filter')
+        for key, value in section.items():
+            if value.split('|', 2)[1] == name:
+                section[key] = enabled + '|' + value.split('|', 1)[1]
+                break
+        else:
+            section['builtin_' + name.replace(' ', '_')] = enabled + '|' + name + '|'
+    conf.update(data)
+    local = [v for v in conf.get('sources', {}).values() if not portable(v)]
+    values = [portable(v).replace('|image|~/Pictures/', '|image|' + str(home / 'Pictures/Wallpapers') + '/')
+              for v in sources] + local
+    conf['sources'] = {f'src{i}': v for i, v in enumerate(values, 1)}
+    with tempfile.TemporaryDirectory(dir=profile) as directory:
+        tmp = Path(directory) / 'variety.conf'
+        with tmp.open('wb') as output:
+            conf.write(output)
+        if existing:
+            os.replace(tmp, config)
+        else:
+            os.link(tmp, config)
+
+
+if mode == 'get_wallpaper':
+    if current.exists():
+        print(current.read_text())
+    sys.exit()
+if mode == 'set_wallpaper' or sys.argv[1:] == ['redraw']:
+    if mode != 'set_wallpaper' and not current.is_file():
+        sys.exit()
+    with (profile / 'paint.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        image = Path(sys.argv[3]) if mode == 'set_wallpaper' else Path(current.read_text())
+        if not image.is_absolute() or not image.is_file():
+            sys.exit(1)
+        display = sys.argv[1] if mode == 'set_wallpaper' else str(image)
+        subprocess.run(['feh', '--no-fehbg', '--bg-fill', '--', display], check=True)
+        tmp = profile / 'current.tmp'
+        tmp.write_text(str(image))
+        tmp.replace(current)
+    sys.exit()
+
+if sys.argv[1:] == ['--export']:
+    try:
+        conf = ConfigObj(str(config), interpolation=False, encoding='utf8', file_error=True)
+        print(json.dumps(snapshot(conf), indent=2))
+    except Exception:
+        sys.exit('Cannot export Variety preferences')
+    sys.exit()
+if sys.argv[1:] not in ([], ['--restore']):
+    sys.exit('Usage: i3-variety [--export|--restore|redraw]')
+profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+lock = (profile / 'session.lock').open('a')
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    if sys.argv[1:]:
+        sys.exit('Quit Variety before restoring')
+    sys.exit()
+os.set_inheritable(lock.fileno(), True)
+for name in ('get_wallpaper', 'set_wallpaper'):
+    hook = profile / name
+    if not os.path.lexists(hook):
+        hook.symlink_to(Path(__file__).resolve())
+if not config.exists() or sys.argv[1:]:
+    try:
+        restore()
+    except Exception:
+        sys.exit('Cannot restore Variety preferences')
+    (profile / '.firstrun').touch()
+if sys.argv[1:]:
+    sys.exit()
+os.execl('/usr/bin/variety', 'variety')

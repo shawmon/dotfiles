@@ -1,0 +1,6 @@
+#!/bin/sh
+export PATH="$HOME/.local/bin:$PATH"
+xset s off
+xset s noblank
+xset -dpms
+exec i3

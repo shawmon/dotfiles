@@ -59,21 +59,21 @@ chezmoi -S "$src" apply
 chezmoi -S "$src" status
 ```
 
-## Ubuntu 24.04 上的 i3 顶栏
+## Ubuntu 上的 i3 悬浮控件与 XRDP
 
 使用 X11 和 i3 ≥ 4.22。部署前检查已有的 `~/.config/polybar` 整个目录和 `~/.local/share/fonts` 路径，按上文备份。安装依赖并在 `chezmoi apply` 后刷新字体、检查配置。
 
 ```bash
-sudo apt install i3-wm polybar python3 playerctl pulseaudio-utils network-manager fontconfig fonts-noto-cjk util-linux feh rofi dex network-manager-gnome
+sudo apt install i3-wm polybar python3 python3-configobj variety x11-utils x11-xserver-utils fontconfig fonts-noto-cjk fonts-jetbrains-mono util-linux feh rofi dex network-manager-gnome
 fc-cache -f ~/.local/share/fonts
 fc-match 'Bar Pixel'
 polybar -v  # 检查 +i3
 i3 -C -c ~/.config/i3/config
 ```
 
-登录 i3 或在现有 i3 会话执行 `i3-msg restart`。i3 用 `flock` 按 DISPLAY 启动一个 Polybar。修改栏配置后可注销再登录。原来的 `~/Pictures/wall.jpg`、Rofi 和快捷键仍由 i3 配置控制。当前 i3 工作区按编号显示，点击切换，i3 会自动移除失焦的空工作区。
+另装 Symbols Nerd Font Mono。Linux 部署还会写入 `~/.local/bin` 下的启动脚本和 `~/.local/share/applications` 下的桌面入口，请先核对同名文件并单独备份。XRDP 使用 Xsession 时，首次创建的 `~/.xsession` 关闭屏保和 DPMS 并启动 i3。已有启动文件和缩放设置会保留。默认 2 倍，使用 Rofi 中的 App Scale 或 `~/.local/bin/app-scale set 1` 切换。Chrome 可能需要手动退出再打开。
 
-中间的按钮通过 `playerctl` 控制默认 MPRIS 播放器，找不到播放器时隐藏。右侧依次显示默认 PulseAudio 或 PipeWire Pulse 接口的音量、首块报告容量的电池、NetworkManager 已连接的 Wi-Fi 或有线连接名和本地时间。无音频设备显示 `--`，无电池隐藏，无可用连接显示 `offline`。曲名和连接名分别限制为约 48 和 16 个半角字符。
+登录后左下角控制 Variety 上一张、暂停和下一张，右下角切换工作区。五张仓库图片链接到 `~/Pictures/Wallpapers`，保留已占用的路径。`i3-variety` 仅在首次启动时载入 `~/.local/share/i3-variety.json`，其中启用了在线来源。用 `~/.local/bin/i3-variety --export` 查看可迁移偏好，审查后更新仓库中的 JSON。导出统一用 `~/Pictures/文件名` 标识五张图片，恢复时映射到上述子目录。若要主动更新已有配置，先退出 Variety 并备份其配置，再运行 `~/.local/bin/i3-variety --restore`。
 
 仓库自带 Bar Pixel，ASCII 来自 X.Org [font-misc-misc 1.1.3](https://www.x.org/releases/individual/font/font-misc-misc-1.1.3.tar.xz) 中公共领域的 `5x8.bdf`，图标由 `polybar/font.py` 绘制。需要重建时，在安装了 `fonttools` 的 Python 环境执行 `python3 polybar/font.py /path/to/5x8.bdf`。中文回退到 Noto Sans CJK SC。
 

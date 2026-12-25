@@ -14,6 +14,7 @@ set $mod Mod4
 # Font for window titles. Will also be used by the bar unless a different font
 # is used in the bar {} block below.
 font pango:Noto Sans CJK SC 10
+include ~/.config/i3/app-scale.conf
 
 # This font is widely installed, provides lots of unicode glyphs, right-to-left
 # text rendering and scalability on retina/hidpi displays (thanks to pango).
@@ -55,7 +56,7 @@ bindsym $mod+Return exec i3-sensible-terminal
 bindsym $mod+Shift+q kill
 
 # start dmenu (a program launcher)
-bindsym $mod+d exec --no-startup-id rofi -show drun
+bindsym $mod+d exec --no-startup-id ~/.local/bin/rofi -show drun
 # A more modern dmenu replacement is rofi:
 # bindcode $mod+40 exec "rofi -modi drun,run -show drun"
 # There also is i3-dmenu-desktop which only displays applications shipping a
@@ -83,11 +84,8 @@ client.focused_inactive #504945 #282828 #bdae93 #504945   #504945
 client.unfocused        #3c3836 #282828 #928374 #3c3836   #3c3836
 client.urgent           #cc241d #cc241d #ebdbb2 #fb4934   #cc241d
 
-# Wallpaper (replace ~/Pictures/wall.jpg with your own image)
-exec_always --no-startup-id [ -f ~/Pictures/wall.jpg ] && feh --no-fehbg --bg-fill ~/Pictures/wall.jpg
-
-# One bar per X display, including i3 restarts.
-exec_always --no-startup-id flock -n "${XDG_RUNTIME_DIR:-/tmp}/polybar-$(id -u)-${DISPLAY##*/}.lock" polybar -c ~/.config/polybar/config.ini main
+# Floating wallpaper controls and workspaces
+exec_always --no-startup-id ~/.config/polybar/launch.sh
 for_window [class="Rofi"] border pixel 0
 bindsym $mod+x kill
 
@@ -137,3 +135,10 @@ mode "move" {
     bindsym Escape mode "default"
 }
 bindsym $mod+m mode "move"
+
+# 极简无边框平铺
+default_border pixel 0
+default_floating_border pixel 0
+hide_edge_borders both
+gaps inner 0
+gaps outer 0

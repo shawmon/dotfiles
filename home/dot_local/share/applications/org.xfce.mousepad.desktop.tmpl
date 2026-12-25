@@ -1,0 +1,18 @@
+[Desktop Entry]
+Version=1.0
+Name=Mousepad
+Comment=Simple Text Editor
+GenericName=Text Editor
+Exec={{ .chezmoi.homeDir }}/.local/bin/app-scale mousepad %U
+Icon=org.xfce.mousepad
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=Utility;TextEditor;GTK;
+MimeType=text/plain;application/x-zerosize;
+Actions=preferences;
+Keywords=Edit;Text;Simple;XFCE;Lightweight;Fast;
+
+[Desktop Action preferences]
+Name=Mousepad Preferences
+Exec={{ .chezmoi.homeDir }}/.local/bin/app-scale mousepad --preferences

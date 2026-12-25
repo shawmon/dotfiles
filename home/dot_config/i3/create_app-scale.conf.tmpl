@@ -1,0 +1,2 @@
+{{ $state := joinPath .chezmoi.destDir ".config/app-scale" -}}
+font pango:Noto Sans CJK SC {{ if and (stat $state) (eq (include $state | trim) "1") }}10{{ else }}20{{ end }}

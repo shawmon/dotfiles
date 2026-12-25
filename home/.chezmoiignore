@@ -1,5 +1,7 @@
 {{ if ne .chezmoi.os "linux" }}
 .config/i3
+.config/app-scale
+.xsession
 .config/polybar
 .local
 .config/rofi

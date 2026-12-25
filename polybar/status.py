@@ -30,8 +30,8 @@ def media():
     if not state:
         return ''
     title = query('playerctl', 'metadata', '--format', '{{artist}} - {{title}}')
-    controls = [('previous', ''), ('play-pause', '' if state == 'Playing' else ''),
-                ('next', '')]
+    controls = [('previous', ''), ('play-pause', '' if state == 'Playing' else ''),
+                ('next', '')]
     buttons = '%{O3}'.join(f'%{{A1:playerctl {action}:}} {icon} %{{A}}' for action, icon in controls)
     return '%{F#b5bd68}' + buttons + '%{F-}   ' + label(title.strip(' -') or state, 48) + '%{O7}'
 
@@ -39,16 +39,16 @@ def media():
 def volume():
     level = re.search(r'(\d+)%', query('pactl', 'get-sink-volume', '@DEFAULT_SINK@'))
     if not level:
-        return ' --'
+        return ' --'
     muted = query('pactl', 'get-sink-mute', '@DEFAULT_SINK@').endswith('yes')
-    return ' ' + ('mute' if muted else level[1])
+    return ' ' + ('mute' if muted else level[1])
 
 
 def battery(root=Path('/sys/class/power_supply')):
     for path in sorted(root.glob('*')):
         try:
             if (path / 'type').read_text().strip() == 'Battery':
-                return f'  {int((path / "capacity").read_text())}%'
+                return f' {int((path / "capacity").read_text())}%'
         except (ValueError, OSError):
             continue
     return ''
@@ -59,8 +59,8 @@ def network():
     for row in rows.splitlines():
         fields = row.split(':', 2)
         if len(fields) == 3 and fields[0] in ('wifi', 'ethernet') and fields[1] == 'connected':
-            return '  ' + label(fields[2], 16)
-    return '  offline'
+            return ' ' + label(fields[2], 16)
+    return ' offline'
 
 
 if __name__ == '__main__':

@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$#" -eq 0 ] && [ -z "${TERMINAL:-}" ] && [ "$(readlink -f /usr/bin/x-terminal-emulator)" = /usr/bin/xfce4-terminal.wrapper ]; then
+    exec "$HOME/.local/bin/app-scale" terminal
+fi
+exec /usr/bin/i3-sensible-terminal "$@"

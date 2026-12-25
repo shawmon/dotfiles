@@ -1,0 +1,49 @@
+#!/bin/bash
+set -eu
+state=$HOME/.config/app-scale
+scale=1
+if [[ -f $state ]]; then read -r scale < "$state" || scale=1; fi
+[[ $scale == 2 ]] || scale=1
+case ${1:-choose} in
+  choose)
+    choice=$(printf '1x\n2x\n' | "$0" rofi -pid "${XDG_RUNTIME_DIR:-$HOME/.cache}/app-scale.pid" -dmenu -no-custom -p "Scale ${scale}x") || exit 0
+    exec "$0" set "${choice%x}" ;;
+  set)
+    [[ ${2:-} =~ ^[12]$ ]] || exit 2
+    mkdir -p "$HOME/.config"
+    tmp=$(mktemp "$state.XXXXXX")
+    printf '%s\n' "$2" > "$tmp"
+    mv -T "$tmp" "$state"
+    exec "$HOME/.local/bin/scale-ui" sync ;;
+  status) echo "$scale"; exit 0 ;;
+  1|2) scale=$1; shift ;;
+esac
+app=${1:-}; shift || exit 2
+case $app in
+  rofi) exec "$HOME/.local/bin/scale-ui" rofi "$scale" "$@" ;;
+  thunar)
+    # Share FileManager1 unless a running Thunar would ignore the requested scale.
+    owner=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus GetConnectionUnixProcessID s org.xfce.Thunar 2>/dev/null || :)
+    pid=${owner#u }
+    export GDK_SCALE=$scale GDK_DPI_SCALE=1
+    if [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/environ ]]; then
+      current=1
+      if grep -zFxq GDK_SCALE=2 /proc/$pid/environ; then current=2; fi
+      if [[ $current != "$scale" ]]; then
+        exec dbus-run-session -- /usr/bin/thunar "$@"
+      fi
+    fi
+    exec /usr/bin/thunar "$@" ;;
+  mousepad) exec env GDK_SCALE="$scale" GDK_DPI_SCALE=1 /usr/bin/mousepad --disable-server "$@" ;;
+  terminal) exec env GDK_SCALE="$scale" GDK_DPI_SCALE=1 /usr/bin/xfce4-terminal --disable-server "$@" ;;
+  chrome)
+    for arg in "$@"; do case $arg in --force-device-scale-factor*) exit 2 ;; esac; done
+    lock=${XDG_CONFIG_HOME:-$HOME/.config}/google-chrome/SingletonLock
+    pid=$(readlink "$lock" || true); pid=${pid##*-}
+    if [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/cmdline ]] && ! grep -zFxq -- "--force-device-scale-factor=$scale" "/proc/$pid/cmdline"; then
+      "$0" rofi -pid "${XDG_RUNTIME_DIR:-$HOME/.cache}/app-scale.pid" -e "Quit Chrome manually and reopen for ${scale}x. Continuing at its current scale." || true
+    fi
+    exec env -u GDK_SCALE -u GDK_DPI_SCALE /usr/bin/google-chrome-stable --force-device-scale-factor="$scale" "$@" ;;
+  *) echo 'Usage: app-scale [choose|status|set 1|set 2|[1|2] {chrome|terminal|thunar|mousepad|rofi}]' >&2; exit 2 ;;
+esac

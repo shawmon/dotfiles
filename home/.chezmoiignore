@@ -3,4 +3,23 @@
 .config/polybar
 .local
 .config/rofi
+Pictures
+{{ else }}
+{{/* Keep existing files, directories and unrelated links at wallpaper targets. */}}
+{{ range $dir := list "Pictures" "Pictures/Wallpapers" }}
+{{ with lstat (joinPath $.chezmoi.destDir $dir) }}
+{{ if not .isDir }}
+{{ $dir }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ range $src := glob (joinPath .chezmoi.sourceDir ".." "wallpapers" "*.jpeg") }}
+{{ $rel := joinPath "Pictures" "Wallpapers" (base $src) }}
+{{ $dst := joinPath $.chezmoi.destDir $rel }}
+{{ with lstat $dst }}
+{{ if or (ne .type "symlink") (ne (output "readlink" $dst | trimSuffix "\n") $src) }}
+{{ $rel }}
+{{ end }}
+{{ end }}
+{{ end }}
 {{ end }}

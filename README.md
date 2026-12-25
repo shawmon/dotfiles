@@ -9,6 +9,8 @@
 | `~/.vimrc` | `vim/vimrc` | 通用 |
 | `~/.config/nvim` | `nvim/` 整个目录 | 通用 |
 | `~/.config/i3/config` | `i3/config` | Linux |
+| `~/.config/polybar` | `polybar/` 整个目录 | Linux |
+| `~/.local/share/fonts/BarPixel.ttf` | `polybar/BarPixel.ttf` | Linux |
 | `~/.config/rofi/config.rasi` | `rofi/config.rasi` | Linux |
 
 chezmoi 还管理所需父目录。Ranger 及其 `ranger_devicons` 子模块、skhd、yabai 和仓库辅助文件均不自动部署。使用 Ranger 时可在仓库单独运行 `git submodule update --init -- ranger/plugins/ranger_devicons`。Vim 保留了原有 `source ./…` 写法，依赖启动时的工作目录，软链不会改变它。可从仓库的 `vim/` 目录启动 Vim。
@@ -33,6 +35,7 @@ chezmoi -S "$src" status
 targets=(.gitconfig .zshrc .vimrc .config/nvim)
 if [[ $(uname -s) == Linux ]]; then
   targets+=(.config/i3/config .config/rofi/config.rasi)
+  targets+=(.config/polybar .local/share/fonts/BarPixel.ttf)
 fi
 backup=$(mktemp -d "$HOME/.dotfiles-backup.XXXXXXXX") || exit 1
 printf 'Backup %s\n' "$backup"
@@ -56,7 +59,27 @@ chezmoi -S "$src" apply
 chezmoi -S "$src" status
 ```
 
+## Ubuntu 24.04 上的 i3 顶栏
+
+使用 X11 和 i3 ≥ 4.22。部署前检查已有的 `~/.config/polybar` 整个目录和 `~/.local/share/fonts` 路径，按上文备份。安装依赖并在 `chezmoi apply` 后刷新字体、检查配置。
+
+```bash
+sudo apt install i3-wm polybar python3 playerctl pulseaudio-utils network-manager fontconfig fonts-noto-cjk util-linux feh rofi dex network-manager-gnome
+fc-cache -f ~/.local/share/fonts
+fc-match 'Bar Pixel'
+polybar -v  # 检查 +i3
+i3 -C -c ~/.config/i3/config
+```
+
+登录 i3 或在现有 i3 会话执行 `i3-msg restart`。i3 用 `flock` 按 DISPLAY 启动一个 Polybar。修改栏配置后可注销再登录。原来的 `~/Pictures/wall.jpg`、Rofi 和快捷键仍由 i3 配置控制。当前 i3 工作区按编号显示，点击切换，i3 会自动移除失焦的空工作区。
+
+中间的按钮通过 `playerctl` 控制默认 MPRIS 播放器，找不到播放器时隐藏。右侧依次显示默认 PulseAudio 或 PipeWire Pulse 接口的音量、首块报告容量的电池、NetworkManager 已连接的 Wi-Fi 或有线连接名和本地时间。无音频设备显示 `--`，无电池隐藏，无可用连接显示 `offline`。曲名和连接名分别限制为约 48 和 16 个半角字符。
+
+仓库自带 Bar Pixel，ASCII 来自 X.Org [font-misc-misc 1.1.3](https://www.x.org/releases/individual/font/font-misc-misc-1.1.3.tar.xz) 中公共领域的 `5x8.bdf`，图标由 `polybar/font.py` 绘制。需要重建时，在安装了 `fonttools` 的 Python 环境执行 `python3 polybar/font.py /path/to/5x8.bdf`。中文回退到 Noto Sans CJK SC。
+
 ## 回退
+
+Linux 上先退出 i3 会话，在其他终端按下文恢复备份，执行 `fc-cache -f` 后重新登录。若原配置使用 i3status，请确保已安装 `i3status`。旧链接如果指向本仓库，需要同时恢复先前备份的 i3 配置原件。
 
 使用切换时的 `backup` 和 `targets`。逐项确认当前目标是这次创建的软链或仍缺失，遇到其他内容先另存并人工核对。以下操作把新链接留在备份目录，恢复原文件、目录及链接。原来缺失的目标保持缺失。若新建了父目录，只在确认原先不存在且仍为空时用 `rmdir` 清理。
 
